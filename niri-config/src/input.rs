@@ -383,6 +383,11 @@ pub struct Touch {
 pub struct FocusFollowsMouse {
     #[knuffel(property, str)]
     pub max_scroll_amount: Option<Percent>,
+    // Also re-evaluate the window under the pointer after a touchpad swipe gesture, even though the
+    // pointer itself did not move. Off by default to preserve per-workspace focus memory for
+    // keyboard navigation.
+    #[knuffel(property, default)]
+    pub include_gestures: bool,
 }
 
 #[derive(knuffel::Decode, Debug, PartialEq, Eq, Clone, Copy)]

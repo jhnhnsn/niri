@@ -6231,6 +6231,67 @@ impl Niri {
         }
     }
 
+    /// Focus the window under the pointer after a touchpad swipe settles.
+    ///
+    /// Unlike `handle_focus_follows_mouse`, which fires on pointer motion, this runs at the end of a
+    /// swipe gesture where the pointer is stationary but the layout moved under it. It compares the
+    /// window under the pointer against the currently focused window (not the previous pointer
+    /// contents), so it focuses what is now under the cursor instead of the workspace's remembered
+    /// window. Gated behind `focus-follows-mouse include-gestures=true`.
+    pub fn focus_follows_mouse_after_gesture(&mut self) {
+        let Some(ffm) = self.config.borrow().input.focus_follows_mouse else {
+            return;
+        };
+        if !ffm.include_gestures {
+            return;
+        }
+
+        let pointer = &self.seat.get_pointer().unwrap();
+        if pointer.is_grabbed() {
+            return;
+        }
+
+        if self.window_mru_ui.is_open() {
+            return;
+        }
+
+        if self.layout.is_overview_open() {
+            return;
+        }
+
+        let under = self.contents_under(pointer.current_location());
+
+        if let Some(output) = &under.output {
+            self.layout.focus_output(output);
+        }
+
+        if let Some((window, hit)) = &under.window {
+            // Don't trigger focus-follows-mouse over the tab indicator.
+            if matches!(
+                hit,
+                HitType::Activate {
+                    is_tab_indicator: true
+                }
+            ) {
+                return;
+            }
+
+            // Only act on the gesture's target workspace, never the one we swiped away from.
+            if !self.layout.should_trigger_focus_follows_mouse_on(window) {
+                return;
+            }
+
+            if let Some(threshold) = ffm.max_scroll_amount {
+                if self.layout.scroll_amount_to_activate(window) > threshold.0 {
+                    return;
+                }
+            }
+
+            self.layout.activate_window_without_raising(window);
+            self.layer_shell_on_demand_focus = None;
+        }
+    }
+
     pub fn do_screen_transition(&mut self, renderer: &mut GlesRenderer, delay_ms: Option<u16>) {
         let _span = tracy_client::span!("Niri::do_screen_transition");
 

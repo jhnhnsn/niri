@@ -3918,6 +3918,9 @@ impl State {
         }
 
         if handled {
+            // The gesture moved the layout under a stationary pointer; re-evaluate what is now
+            // under the cursor (no-op unless focus-follows-mouse include-gestures=true).
+            self.niri.focus_follows_mouse_after_gesture();
             // We handled this event.
             return;
         }
